@@ -1,55 +1,135 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Blue Box</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Blue Box Mobile</title>
+    <!-- Tailwind CSS CDN for UI Overlay -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <div id="game-container">
-    <canvas id="gameCanvas"></canvas>
-    
-    <!-- UI Header -->
-    <div id="ui">
-      <div>SCORE: <span id="score">0</span></div>
-      <div>BEST: <span id="bestScore">0</span></div>
+    <div id="game-container">
+        <!-- Game Render Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Touch Zone Guidance Overlay (Appears during gameplay) -->
+        <div id="zone-indicators">
+            <div class="zone-lane">
+                <span>LEFT</span>
+            </div>
+            <div class="zone-lane">
+                <span>CENTER</span>
+            </div>
+            <div class="zone-lane">
+                <span>RIGHT</span>
+            </div>
+        </div>
+
+        <!-- Dynamic Hand Tutorial Prompt (First Jump Guide) -->
+        <div id="tutorial-overlay" class="hidden">
+            <div class="tutorial-card">
+                <p>TAP SCREEN TO JUMP</p>
+                <div class="lane-hints">
+                    <span>👈 Left</span>
+                    <span>👆 Center</span>
+                    <span>👉 Right</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="ui-screen">
+            <div class="header-box">
+                <div class="logo-box animate-bounce">
+                    <div class="logo-inner"></div>
+                </div>
+                <h1 class="title-text">BLUE BOX</h1>
+                <p class="subtitle-text">Tap Left, Center, or Right to ascend and consume all white targets!</p>
+            </div>
+
+            <div class="button-group">
+                <div class="score-card">
+                    <span class="score-label">BEST SCORE</span>
+                    <span id="start-best-score" class="score-value">0</span>
+                </div>
+                
+                <button id="start-btn" class="btn btn-primary">
+                    PLAY GAME
+                </button>
+                
+                <button id="how-to-btn" class="btn btn-secondary">
+                    HOW TO PLAY
+                </button>
+            </div>
+
+            <div class="footer-note">
+                Designed for Touch Devices
+            </div>
+        </div>
+
+        <!-- How To Play Modal Screen -->
+        <div id="tutorial-modal" class="ui-screen hidden">
+            <div class="modal-card">
+                <h2 class="modal-title">HOW TO PLAY</h2>
+                
+                <div class="guide-item">
+                    <div class="guide-icon blue"></div>
+                    <div class="guide-text">
+                        <strong>Control Blue Box:</strong> Tap screen's Left, Center, or Right 1/3 section to jump to that lane.
+                    </div>
+                </div>
+
+                <div class="guide-item">
+                    <div class="guide-icon white"></div>
+                    <div class="guide-text">
+                        <strong>Eat Targets:</strong> You MUST collect every white box before it slips below you.
+                    </div>
+                </div>
+
+                <div class="guide-item">
+                    <div class="guide-icon red"></div>
+                    <div class="guide-text">
+                        <strong>Avoid Hazards:</strong> Red boxes unlock at high scores. Touch them and you lose!
+                    </div>
+                </div>
+
+                <button id="close-tutorial-btn" class="btn btn-primary">
+                    GOT IT!
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="ui-screen hidden">
+            <div class="header-box">
+                <div class="alert-badge">⚠️</div>
+                <h2 class="title-text text-red">GAME OVER</h2>
+                <p id="fail-reason" class="fail-text">You missed a target!</p>
+            </div>
+
+            <div class="button-group">
+                <div class="score-card-group">
+                    <div class="score-row">
+                        <span class="score-label">SCORE</span>
+                        <span id="final-score" class="score-val-white">0</span>
+                    </div>
+                    <div class="score-row border-top">
+                        <span class="score-label">BEST SCORE</span>
+                        <span id="final-best-score" class="score-val-gold">0</span>
+                    </div>
+                </div>
+
+                <button id="restart-btn" class="btn btn-emerald">
+                    TRY AGAIN
+                </button>
+            </div>
+        </div>
+
     </div>
-    <div id="level-indicator">LVL 1 | 1.0x SPEED</div>
 
-    <!-- Start & How to Play Overlay -->
-    <div id="start-overlay" class="overlay">
-      <h1>BLUE BOX</h1>
-      <p class="subtitle">TAP TO ASCEND & EAT TARGETS</p>
-      
-      <div class="instructions-box">
-        <h3>HOW TO PLAY</h3>
-        <ul>
-          <li><strong>Tap Left / Center / Right</strong> to jump towards targets.</li>
-          <li><strong>Must Eat White Boxes:</strong> Letting one pass below you causes <span>GAME OVER</span>!</li>
-          <li><strong>Avoid Red Boxes:</strong> Spawning at high scores—touching them means instant <span>GAME OVER</span>!</li>
-          <li>Don't fall off the bottom of the screen!</li>
-        </ul>
-      </div>
-
-      <button id="start-btn">TAP TO PLAY</button>
-    </div>
-
-    <!-- Game Over Overlay -->
-    <div id="game-over-overlay" class="overlay hidden">
-      <h1 class="danger">GAME OVER</h1>
-      <p id="death-reason" class="reason-text">You missed a white target!</p>
-      
-      <div class="score-card">
-        <div>SCORE: <span id="final-score">0</span></div>
-        <div>BEST SCORE: <span id="final-best">0</span></div>
-      </div>
-
-      <button id="restart-btn">PLAY AGAIN</button>
-    </div>
-  </div>
-
-  <script src="script.js"></script>
+    <!-- External Game Logic File -->
+    <script src="game.js"></script>
 </body>
 </html>

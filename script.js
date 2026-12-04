@@ -1,380 +1,444 @@
+// Web Audio API Synthesizer (No External Files Required)
+const AudioFX = {
+    ctx: null,
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    },
+    playJump() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(280, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(580, this.ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.08);
+    },
+    playEat() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1040, this.ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.1);
+    },
+    playGameOver() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(80, this.ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.35);
+    }
+};
+
+// Canvas & Engine Elements
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const container = document.getElementById('game-container');
 
-// Sound synthesis using Web Audio API
-const AudioCtx = window.AudioContext || window.webkitAudioContext;
-let audioCtx = null;
+// UI Controls
+const startScreen = document.getElementById('start-screen');
+const gameOverScreen = document.getElementById('game-over-screen');
+const tutorialModal = document.getElementById('tutorial-modal');
+const tutorialOverlay = document.getElementById('tutorial-overlay');
 
-function playSound(type) {
-  if (!audioCtx) return;
-  try {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+const startBtn = document.getElementById('start-btn');
+const howToBtn = document.getElementById('how-to-btn');
+const closeTutorialBtn = document.getElementById('close-tutorial-btn');
+const restartBtn = document.getElementById('restart-btn');
 
-    if (type === 'jump') {
-      osc.frequency.setValueAtTime(260, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(540, audioCtx.currentTime + 0.08);
-      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.08);
-    } else if (type === 'eat') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1040, audioCtx.currentTime + 0.1);
-      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.1);
-    } else if (type === 'die') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(180, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.25);
-      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.25);
-    }
-  } catch (e) {}
-}
+const startBestScoreEl = document.getElementById('start-best-score');
+const finalScoreEl = document.getElementById('final-score');
+const finalBestScoreEl = document.getElementById('final-best-score');
+const failReasonEl = document.getElementById('fail-reason');
+const zoneIndicators = document.getElementById('zone-indicators');
 
 let width, height;
-function resize() {
-  width = container.clientWidth;
-  height = container.clientHeight;
-  canvas.width = width;
-  canvas.height = height;
+function resizeCanvas() {
+    width = container.clientWidth;
+    height = container.clientHeight;
+    canvas.width = width;
+    canvas.height = height;
 }
-resize();
-window.addEventListener('resize', resize);
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
-// Game States & Variables
-let state = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
-let score = 0;
-let bestScore = parseInt(localStorage.getItem('bluebox_best') || '0', 10);
-
-document.getElementById('bestScore').textContent = bestScore;
-
-// Player (Blue Box)
-const bird = {
-  size: 26,
-  x: 0,
-  y: 0,
-  targetX: 0,
-  velocityY: 0,
-  lane: 1 // 0: Left, 1: Center, 2: Right
-};
-
-// Configurable Physics & Difficulty Settings
-const baseGravity = 0.58;
-const baseJumpImpulse = -8.2;
-const baseScrollSpeed = 2.4;
-
+// Gameplay Physics Settings
+let baseGravity = 0.58;
 let currentGravity = baseGravity;
-let currentJumpImpulse = baseJumpImpulse;
+let jumpForce = -8.2;
+let baseScrollSpeed = 2.4;
 let currentScrollSpeed = baseScrollSpeed;
 
+const BIRD_SIZE = 28;
+const TARGET_SIZE = 22;
+
+// Game State
+let gameState = 'START'; // START, PLAYING, GAMEOVER
+let score = 0;
+let bestScore = parseInt(localStorage.getItem('bluebox_mobile_bestScore')) || 0;
+let hasJumpedOnce = false;
+startBestScoreEl.textContent = bestScore;
+
+// Lane Calculations
+function getLaneX(laneIndex) {
+    const laneWidth = width / 3;
+    return (laneWidth * laneIndex) + (laneWidth / 2);
+}
+
+// Player Character Object
+const bird = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    vy: 0,
+    currentLane: 1,
+    size: BIRD_SIZE,
+    reset() {
+        this.currentLane = 1;
+        this.x = getLaneX(1) - BIRD_SIZE / 2;
+        this.targetX = this.x;
+        this.y = height * 0.6;
+        this.vy = 0;
+    },
+    update() {
+        this.vy += currentGravity;
+        this.y += this.vy;
+        this.x += (this.targetX - this.x) * 0.28;
+    },
+    draw() {
+        ctx.save();
+        ctx.shadowColor = 'rgba(59, 130, 246, 0.6)';
+        ctx.shadowBlur = 12;
+
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.roundRect(this.x, this.y, this.size, this.size, 6);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(this.x + this.size - 10, this.y + 6, 6, 6, 2);
+        ctx.fill();
+        ctx.restore();
+    },
+    jump(laneIndex) {
+        this.vy = jumpForce;
+        this.currentLane = laneIndex;
+        this.targetX = getLaneX(laneIndex) - this.size / 2;
+        AudioFX.playJump();
+    }
+};
+
+// Targets & Hazards Manager
 let targets = [];
-let nextSpawnY = 0;
+let particles = [];
 
-function getLaneX(lane) {
-  const laneWidth = width / 3;
-  return lane * laneWidth + laneWidth / 2 - bird.size / 2;
+class TargetBox {
+    constructor(lane, y, isRed = false) {
+        this.lane = lane;
+        this.x = getLaneX(lane) - TARGET_SIZE / 2;
+        this.y = y;
+        this.size = TARGET_SIZE;
+        this.eaten = false;
+        this.isRed = isRed;
+        this.isMoving = (score >= 10 && !isRed && Math.random() > 0.4);
+        this.moveDir = Math.random() > 0.5 ? 1 : -1;
+        this.moveSpeed = 1.2;
+    }
+
+    update(scrollDelta) {
+        this.y += scrollDelta;
+
+        if (this.isMoving) {
+            this.x += this.moveSpeed * this.moveDir;
+            const leftBound = getLaneX(0) - TARGET_SIZE / 2;
+            const rightBound = getLaneX(2) - TARGET_SIZE / 2;
+            if (this.x <= leftBound || this.x >= rightBound) {
+                this.moveDir *= -1;
+            }
+        }
+    }
+
+    draw() {
+        if (this.eaten) return;
+        ctx.save();
+
+        if (this.isRed) {
+            ctx.shadowColor = 'rgba(244, 63, 94, 0.8)';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#f43f5e';
+        } else {
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#ffffff';
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(this.x, this.y, this.size, this.size, 4);
+        ctx.fill();
+        ctx.restore();
+    }
 }
 
-function initGame() {
-  score = 0;
-  document.getElementById('score').textContent = score;
-  
-  currentGravity = baseGravity;
-  currentJumpImpulse = baseJumpImpulse;
-  currentScrollSpeed = baseScrollSpeed;
-  updateLevelUI();
-
-  bird.lane = 1;
-  bird.x = getLaneX(1);
-  bird.targetX = bird.x;
-  bird.y = height * 0.65;
-  bird.velocityY = 0;
-
-  targets = [];
-  nextSpawnY = bird.y - 220;
-
-  // Initial targets setup
-  for (let i = 0; i < 4; i++) {
-    spawnTarget();
-  }
+function createEatParticles(x, y) {
+    for (let i = 0; i < 8; i++) {
+        particles.push({
+            x: x + TARGET_SIZE / 2,
+            y: y + TARGET_SIZE / 2,
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 0.5) * 6,
+            size: Math.random() * 4 + 2,
+            alpha: 1
+        });
+    }
 }
 
-function updateLevelUI() {
-  const level = Math.floor(score / 5) + 1;
-  const speedMult = (currentScrollSpeed / baseScrollSpeed).toFixed(1);
-  document.getElementById('level-indicator').textContent = `LVL ${level} | ${speedMult}x SPEED`;
+function spawnTargets() {
+    const levelMult = Math.floor(score / 5);
+    const minGap = Math.max(120, 170 - levelMult * 8);
+    const maxGap = Math.max(160, 220 - levelMult * 10);
+
+    let highestY = targets.length > 0 ? Math.min(...targets.map(t => t.y)) : height;
+
+    while (highestY > -height) {
+        const gap = Math.random() * (maxGap - minGap) + minGap;
+        const newY = highestY - gap;
+        const randomLane = Math.floor(Math.random() * 3);
+
+        const spawnRed = (score >= 15 && Math.random() < 0.28);
+        targets.push(new TargetBox(randomLane, newY, spawnRed));
+
+        highestY = newY;
+    }
 }
 
-function applyProgressiveDifficulty() {
-  const difficultyStep = Math.floor(score / 5);
-  currentGravity = baseGravity + difficultyStep * 0.04;
-  currentScrollSpeed = baseScrollSpeed + difficultyStep * 0.45;
-  currentJumpImpulse = baseJumpImpulse - difficultyStep * 0.15;
-  updateLevelUI();
+// Draw Grid Lines
+let bgOffset = 0;
+function drawBackground() {
+    bgOffset = (bgOffset + currentScrollSpeed) % 40;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+
+    const laneW = width / 3;
+    ctx.beginPath();
+    ctx.moveTo(laneW, 0); ctx.lineTo(laneW, height);
+    ctx.moveTo(laneW * 2, 0); ctx.lineTo(laneW * 2, height);
+    ctx.stroke();
+
+    for (let y = bgOffset; y < height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
-function spawnTarget() {
-  const lane = Math.floor(Math.random() * 3);
-  const laneWidth = width / 3;
-  const targetSize = 22;
-  const spawnX = lane * laneWidth + laneWidth / 2 - targetSize / 2;
+function startGame() {
+    AudioFX.init();
+    score = 0;
+    currentGravity = baseGravity;
+    currentScrollSpeed = baseScrollSpeed;
+    targets = [];
+    particles = [];
+    hasJumpedOnce = false;
 
-  // Decide if hazard (Red Box) spawns
-  let isHazard = false;
-  if (score >= 15) {
-    isHazard = Math.random() < 0.28;
-  }
+    bird.reset();
 
-  // Horizontal patrol movement
-  let isMoving = false;
-  let moveDir = 1;
-  let moveSpeed = 0;
+    let initialY = height * 0.3;
+    for (let i = 0; i < 4; i++) {
+        const randomLane = Math.floor(Math.random() * 3);
+        targets.push(new TargetBox(randomLane, initialY, false));
+        initialY -= 180;
+    }
 
-  if (!isHazard && score >= 10) {
-    isMoving = Math.random() < 0.45;
-    moveSpeed = 1.2 + Math.random() * 1.5;
-    moveDir = Math.random() < 0.5 ? 1 : -1;
-  }
-
-  targets.push({
-    x: spawnX,
-    y: nextSpawnY,
-    size: targetSize,
-    lane: lane,
-    isEaten: false,
-    isHazard: isHazard,
-    isMoving: isMoving,
-    moveDir: moveDir,
-    moveSpeed: moveSpeed,
-    minX: lane * laneWidth + 4,
-    maxX: (lane + 1) * laneWidth - targetSize - 4
-  });
-
-  // Dynamic vertical gap distance
-  const gapMin = Math.max(140, 210 - Math.floor(score / 5) * 10);
-  const gapMax = Math.max(180, 260 - Math.floor(score / 5) * 10);
-  const gap = gapMin + Math.random() * (gapMax - gapMin);
-  
-  nextSpawnY -= gap;
+    gameState = 'PLAYING';
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    tutorialOverlay.classList.remove('hidden'); // Show tutorial hint overlay on first start
 }
-
-function handleInput(clientX) {
-  if (state !== 'PLAYING') return;
-
-  if (!audioCtx) {
-    audioCtx = new AudioCtx();
-  }
-
-  // Determine control zone based on tap X position
-  const zoneWidth = width / 3;
-  if (clientX < zoneWidth) {
-    bird.lane = 0;
-  } else if (clientX < zoneWidth * 2) {
-    bird.lane = 1;
-  } else {
-    bird.lane = 2;
-  }
-
-  bird.targetX = getLaneX(bird.lane);
-  bird.velocityY = currentJumpImpulse;
-  playSound('jump');
-}
-
-// Touch / Tap events for mobile interface
-window.addEventListener('touchstart', (e) => {
-  if (e.touches.length > 0) {
-    handleInput(e.touches[0].clientX);
-  }
-}, { passive: true });
-
-window.addEventListener('mousedown', (e) => {
-  handleInput(e.clientX);
-});
 
 function gameOver(reason) {
-  state = 'GAMEOVER';
-  playSound('die');
+    gameState = 'GAMEOVER';
+    AudioFX.playGameOver();
 
-  if (score > bestScore) {
-    bestScore = score;
-    localStorage.setItem('bluebox_best', bestScore);
-  }
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('bluebox_mobile_bestScore', bestScore);
+    }
 
-  document.getElementById('final-score').textContent = score;
-  document.getElementById('final-best').textContent = bestScore;
-  document.getElementById('bestScore').textContent = bestScore;
-  document.getElementById('death-reason').textContent = reason;
+    failReasonEl.textContent = reason;
+    finalScoreEl.textContent = score;
+    finalBestScoreEl.textContent = bestScore;
 
-  document.getElementById('game-over-overlay').classList.remove('hidden');
+    gameOverScreen.classList.remove('hidden');
+    tutorialOverlay.classList.add('hidden');
 }
 
-// Main Game Loop
-let lastTime = performance.now();
-function update() {
-  const now = performance.now();
-  const dt = Math.min((now - lastTime) / 1000, 0.1);
-  lastTime = now;
+// Game Loop
+function gameLoop() {
+    ctx.clearRect(0, 0, width, height);
 
-  if (state === 'PLAYING') {
-    // Apply gravity
-    bird.velocityY += currentGravity;
-    bird.y += bird.velocityY;
+    drawBackground();
 
-    // Smooth horizontal position interpolation
-    bird.x += (bird.targetX - bird.x) * 0.25;
+    if (gameState === 'PLAYING') {
+        const levelMult = Math.floor(score / 5);
+        currentScrollSpeed = baseScrollSpeed + Math.min(levelMult * 0.45, 4.0);
+        currentGravity = baseGravity + Math.min(levelMult * 0.04, 0.35);
 
-    // Camera scrolling logic
-    const scrollAmount = currentScrollSpeed;
-    bird.y += scrollAmount * 0.35;
+        bird.update();
+        spawnTargets();
 
-    // Update targets position & logic
-    for (let i = 0; i < targets.length; i++) {
-      const t = targets[i];
-      t.y += scrollAmount;
+        for (let i = targets.length - 1; i >= 0; i--) {
+            let t = targets[i];
+            t.update(currentScrollSpeed);
 
-      // Handle horizontal patrol
-      if (t.isMoving && !t.isEaten) {
-        t.x += t.moveSpeed * t.moveDir;
-        if (t.x <= t.minX) {
-          t.x = t.minX;
-          t.moveDir = 1;
-        } else if (t.x >= t.maxX) {
-          t.x = t.maxX;
-          t.moveDir = -1;
+            // Collision Check
+            if (!t.eaten) {
+                if (
+                    bird.x < t.x + t.size &&
+                    bird.x + bird.size > t.x &&
+                    bird.y < t.y + t.size &&
+                    bird.y + bird.size > t.y
+                ) {
+                    if (t.isRed) {
+                        gameOver('Touched a dangerous Red Box!');
+                        break;
+                    } else {
+                        t.eaten = true;
+                        score++;
+                        createEatParticles(t.x, t.y);
+                        AudioFX.playEat();
+                    }
+                }
+            }
+
+            // Missed Target Check
+            if (!t.eaten && !t.isRed && t.y > bird.y + bird.size + 6) {
+                gameOver('Target box passed below without being collected!');
+                break;
+            }
+
+            if (t.y > height + 50) {
+                targets.splice(i, 1);
+            }
         }
-      }
 
-      // Check collision with bird
-      if (!t.isEaten) {
-        const overlap = (
-          bird.x < t.x + t.size &&
-          bird.x + bird.size > t.x &&
-          bird.y < t.y + t.size &&
-          bird.y + bird.size > t.y
-        );
-
-        if (overlap) {
-          if (t.isHazard) {
-            gameOver("You hit a RED hazard box!");
-            return;
-          } else {
-            t.isEaten = true;
-            score++;
-            document.getElementById('score').textContent = score;
-            playSound('eat');
-            applyProgressiveDifficulty();
-          }
+        // Bottom Screen Fall Check
+        if (bird.y + bird.size >= height) {
+            gameOver('Fell off the bottom of the screen!');
         }
-      }
 
-      // Check strict miss condition for white boxes
-      if (!t.isEaten && !t.isHazard) {
-        if (t.y > bird.y + bird.size + 15) {
-          gameOver("You passed a white box without eating it!");
-          return;
+        targets.forEach(t => t.draw());
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx; p.y += p.vy; p.alpha -= 0.05;
+            if (p.alpha <= 0) particles.splice(i, 1);
+            else {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.restore();
+            }
         }
-      }
-    }
 
-    nextSpawnY += scrollAmount;
+        bird.draw();
 
-    // Spawn new targets as needed
-    while (targets.length < 6) {
-      spawnTarget();
-    }
-
-    // Clean up off-screen targets
-    targets = targets.filter(t => t.y < height + 50);
-
-    // Bottom screen limit check
-    if (bird.y + bird.size > height - 10) {
-      gameOver("You fell off the screen!");
-      return;
-    }
-  }
-
-  render();
-  requestAnimationFrame(update);
-}
-
-function render() {
-  ctx.clearRect(0, 0, width, height);
-
-  // Background Grid / Lane dividers
-  ctx.strokeStyle = '#21262d';
-  ctx.lineWidth = 1;
-  const laneW = width / 3;
-  ctx.beginPath();
-  ctx.moveTo(laneW, 0); ctx.lineTo(laneW, height);
-  ctx.moveTo(laneW * 2, 0); ctx.lineTo(laneW * 2, height);
-  ctx.stroke();
-
-  if (state === 'PLAYING' || state === 'GAMEOVER') {
-    // Render Targets
-    for (let t of targets) {
-      if (t.isEaten) continue;
-
-      if (t.isHazard) {
-        // Red Hazard Box
-        ctx.fillStyle = '#ff4a4a';
-        ctx.shadowColor = '#ff4a4a';
-        ctx.shadowBlur = 10;
-        ctx.fillRect(t.x, t.y, t.size, t.size);
-        ctx.shadowBlur = 0;
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(t.x + 4, t.y + 4);
-        ctx.lineTo(t.x + t.size - 4, t.y + t.size - 4);
-        ctx.moveTo(t.x + t.size - 4, t.y + 4);
-        ctx.lineTo(t.x + 4, t.y + t.size - 4);
-        ctx.stroke();
-      } else {
-        // White Target Box
+        // Render On-Screen Live Score & Level Indicator
+        ctx.save();
+        ctx.font = '36px "Fredoka One", cursive';
         ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
         ctx.shadowBlur = 8;
-        ctx.fillRect(t.x, t.y, t.size, t.size);
-        ctx.shadowBlur = 0;
-      }
+        ctx.fillText(score, width / 2, 54);
+
+        if (levelMult > 0) {
+            ctx.font = '12px "Nunito", sans-serif';
+            ctx.fillStyle = '#60a5fa';
+            ctx.fillText(`SPEED LEVEL ${levelMult + 1}`, width / 2, 78);
+        }
+        ctx.restore();
+    } else {
+        targets.forEach(t => t.draw());
+        bird.draw();
     }
 
-    // Render Blue Bird
-    ctx.fillStyle = '#58a6ff';
-    ctx.shadowColor = '#58a6ff';
-    ctx.shadowBlur = 12;
-    ctx.fillRect(bird.x, bird.y, bird.size, bird.size);
-    ctx.shadowBlur = 0;
-
-    // Blue Bird Inner Accent
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(bird.x + 5, bird.y + 5, bird.size - 10, bird.size - 10);
-  }
+    requestAnimationFrame(gameLoop);
 }
 
-// UI Button Handlers
-document.getElementById('start-btn').addEventListener('click', () => {
-  document.getElementById('start-overlay').classList.add('hidden');
-  initGame();
-  state = 'PLAYING';
+// Touch Input Handler
+function handleTouchInput(clientX) {
+    AudioFX.init();
+    if (gameState !== 'PLAYING') return;
+
+    if (!hasJumpedOnce) {
+        hasJumpedOnce = true;
+        tutorialOverlay.classList.add('hidden'); // Hide hint banner after first tap
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const clickX = clientX - rect.left;
+    const zoneWidth = rect.width / 3;
+
+    let selectedLane = 1;
+    if (clickX < zoneWidth) selectedLane = 0;
+    else if (clickX > zoneWidth * 2) selectedLane = 2;
+
+    bird.jump(selectedLane);
+}
+
+// Events
+window.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 0) {
+        handleTouchInput(e.touches[0].clientX);
+    }
+}, { passive: true });
+
+startBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
 });
 
-document.getElementById('restart-btn').addEventListener('click', () => {
-  document.getElementById('game-over-overlay').classList.add('hidden');
-  initGame();
-  state = 'PLAYING';
+howToBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tutorialModal.classList.remove('hidden');
 });
 
-// Start loop
-requestAnimationFrame(update);
+closeTutorialBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tutorialModal.classList.add('hidden');
+});
+
+restartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+});
+
+// Run Engine
+gameLoop();
