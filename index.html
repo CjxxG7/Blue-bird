@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+  <title>Blue Box</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Lane Touch Indicators for Mobile -->
+    <div id="touch-zones">
+      <div class="zone zone-left"><span>LEFT</span></div>
+      <div class="zone zone-center"><span>CENTER</span></div>
+      <div class="zone zone-right"><span>RIGHT</span></div>
+    </div>
+
+    <!-- HUD Overlay -->
+    <div id="hud">
+      <div id="score-display">0</div>
+      <div id="best-display">BEST: 0</div>
+      <div id="level-display">LVL 1</div>
+    </div>
+
+    <!-- How To Play Overlay (Appears before first tap) -->
+    <div id="tutorial-overlay">
+      <div class="tutorial-box">
+        <h2>HOW TO PLAY</h2>
+        <p>Tap screen to Fly & Jump towards targets!</p>
+        <div class="lane-instructions">
+          <div><strong style="color: #4facfe;">TAP LEFT</strong><br>Go Left</div>
+          <div><strong style="color: #00f2fe;">TAP CENTER</strong><br>Go Center</div>
+          <div><strong style="color: #4facfe;">TAP RIGHT</strong><br>Go Right</div>
+        </div>
+        <p class="rule-warning">⚠️ Eat ALL White Boxes or DIE!</p>
+        <p class="rule-warning red-txt">❌ Avoid RED Hazard Boxes!</p>
+        <div class="tap-prompt">TAP ANYWHERE TO START</div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="hidden">
+      <h1 class="go-title">GAME OVER</h1>
+      <div class="score-card">
+        <p>SCORE: <span id="final-score">0</span></p>
+        <p>BEST SCORE: <span id="final-best">0</span></p>
+      </div>
+      <button id="restart-btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #050b14;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#game-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  max-width: 480px; /* Mobile Viewport Lock */
+  background: #0a111e;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Touch Zones Indicator Lines */
+#touch-zones {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  pointer-events: none;
+  opacity: 0.15;
+}
+
+.zone {
+  flex: 1;
+  border-right: 1px dashed rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 25px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.zone:last-child {
+  border-right: none;
+}
+
+/* HUD elements */
+#hud {
+  position: absolute;
+  top: 25px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+#score-display {
+  font-size: 52px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(0, 242, 254, 0.8);
+}
+
+#best-display {
+  font-size: 14px;
+  color: #00f2fe;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+#level-display {
+  margin-top: 4px;
+  font-size: 11px;
+  background: rgba(0, 242, 254, 0.15);
+  color: #00f2fe;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 242, 254, 0.3);
+}
+
+/* Tutorial Overlay */
+#tutorial-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 17, 30, 0.85);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+  padding: 20px;
+}
+
+.tutorial-box {
+  background: rgba(15, 25, 45, 0.95);
+  border: 1px solid rgba(0, 242, 254, 0.4);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.tutorial-box h2 {
+  color: #00f2fe;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+
+.tutorial-box p {
+  font-size: 14px;
+  color: #cccccc;
+  margin-bottom: 16px;
+}
+
+.lane-instructions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(0,0,0,0.3);
+  padding: 12px 8px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  font-size: 11px;
+}
+
+.rule-warning {
+  font-size: 12px !important;
+  font-weight: bold;
+  color: #ffcc00 !important;
+  margin-bottom: 4px !important;
+}
+
+.red-txt {
+  color: #ff4e50 !important;
+}
+
+.tap-prompt {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #00f2fe;
+  animation: pulse 1.2s infinite alternate;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.4; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1.02); }
+}
+
+/* Game Over Overlay */
+#game-over-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(5, 11, 20, 0.92);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 20;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.go-title {
+  font-size: 38px;
+  color: #ff4e50;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+  text-shadow: 0 0 15px rgba(255, 78, 80, 0.6);
+}
+
+.score-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 20px 40px;
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.score-card p {
+  color: #aaa;
+  font-size: 14px;
+  margin: 6px 0;
+}
+
+.score-card span {
+  color: #fff;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+#restart-btn {
+  background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+  border: none;
+  padding: 14px 36px;
+  color: #050b14;
+  font-weight: 800;
+  font-size: 16px;
+  border-radius: 30px;
+  letter-spacing: 1px;
+  box-shadow: 0 6px 20px rgba(0, 242, 254, 0.4);
+}
